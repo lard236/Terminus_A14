@@ -1,0 +1,41 @@
+name: Build Unsigned Terminus IPA
+
+on:
+  push:
+    branches: [ "main", "iphone13-3-port" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-13
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app
+          xcodebuild -version
+
+      - name: Build Terminus (Unsigned)
+        run: |
+          xcodebuild -project demo/Demo.xcodeproj -scheme Demo -configuration Release -sdk iphoneos \
+            -derivedDataPath /tmp/terminus_build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ONLY_ACTIVE_ARCH=NO
+
+      - name: Package IPA
+        run: |
+          mkdir -p /tmp/terminus_ipa/Payload
+          find /tmp/terminus_build/Build/Products/Release-iphoneos -name "*.app" -type d -exec cp -R {} /tmp/terminus_ipa/Payload/ \;
+          cd /tmp/terminus_ipa
+          zip -qry Terminus_iPhone13_3_24A446_Unsigned.ipa Payload
+          
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-iPhone13_3_24A446-Unsigned
+          path: /tmp/terminus_ipa/Terminus_iPhone13_3_24A446_Unsigned.ipa
+          retention-days: 7

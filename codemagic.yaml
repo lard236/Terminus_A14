@@ -1,0 +1,40 @@
+workflows:
+  ios-unsigned-build:
+    name: iOS Unsigned Build (iPhone13,3 24A446)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: 27.2
+      vars:
+        XCODE_PROJECT: "Terminus.xcodeproj"
+        XCODE_SCHEME: "Terminus"
+    scripts:
+      - name: Report Xcode & SDK
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build unsigned arm64e
+        script: |
+          xcodebuild build \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            ARCHS=arm64e \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        script: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr Terminus-unsigned.ipa Payload
+
+    artifacts:
+      - Terminus-unsigned.ipa
+      - build/Build/Products/Release-iphoneos/*.app
